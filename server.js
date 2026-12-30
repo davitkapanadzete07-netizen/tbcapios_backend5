@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import cors from "cors";
 import dotenv from "dotenv";
 import { Product } from "./Product.js";
-import authRouter, { requireAuth } from "./auth.js";
+import authRouter, { requireAuth } from "./authRouter.js";
 
 dotenv.config();
 
