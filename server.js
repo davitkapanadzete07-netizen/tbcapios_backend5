@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import cors from "cors";
 import dotenv from "dotenv";
 import { Product } from "./Product.js";
-import authRouter, { requireAuth } from "./authRouter.js";
+import authRouter, { requireAuth } from "./auth.js";
 
 dotenv.config();
 
@@ -13,11 +13,10 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
-app.get("/", (req, res) => {
+app.get("/", (_req, res) => {
   res.json({ ok: true, service: "tbcapios_backend4-1" });
 });
 
-// პროდუქტების წაკითხვა (ორივე გზით თავსებადობისთვის)
 async function getProductsHandler(_req, res) {
   try {
     const products = await Product.find().sort({ createdAt: -1 });
@@ -32,7 +31,6 @@ async function getProductsHandler(_req, res) {
 app.get("/products", getProductsHandler);
 app.get("/api/products", getProductsHandler);
 
-// დაცული მაგალითი: ახალი პროდუქტის დამატება (Authorization: Bearer <token>)
 app.post("/api/products", requireAuth, async (req, res) => {
   try {
     const product = await Product.create({
@@ -53,6 +51,16 @@ app.use("/api/auth", authRouter);
 // 404 fallback
 app.use((_req, res) => {
   res.status(404).json({ message: "Route not found" });
+});
+
+// Global error handler (e.g. malformed JSON)
+app.use((err, _req, res, _next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "Invalid JSON body" });
+  }
+  return res
+    .status(err?.status || 500)
+    .json({ message: err?.message || "Internal server error" });
 });
 
 async function start() {
