@@ -25,14 +25,15 @@ function signToken(user) {
 export function requireAuth(req, res, next) {
   try {
     const authHeader = req.headers.authorization || "";
-    const [scheme, token] = authHeader.split(" ");
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    const token = match?.[1]?.trim();
 
-    if (scheme !== "Bearer" || !token) {
+    if (!token) {
       return res.status(401).json({ message: "Missing or invalid Authorization header" });
     }
 
     const payload = jwt.verify(token, getJwtSecret());
-    req.user = { id: payload.id, role: payload.role };
+    req.user = { id: payload.id, role: payload.role || "user" };
     return next();
   } catch (err) {
     return res.status(401).json({ message: "Invalid or expired token" });
@@ -41,20 +42,27 @@ export function requireAuth(req, res, next) {
 
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ message: "name, email, and password are required" });
     }
 
     const normalizedEmail = String(email).toLowerCase().trim();
+    const cleanName = String(name).trim();
+    const rawPassword = String(password);
+
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ message: "password must be at least 6 characters" });
+    }
+
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(409).json({ message: "Email already in use" });
     }
 
-    const passwordHash = await bcrypt.hash(String(password), 10);
+    const passwordHash = await bcrypt.hash(rawPassword, 10);
     const user = await User.create({
-      name: String(name).trim(),
+      name: cleanName,
       email: normalizedEmail,
       passwordHash,
     });
@@ -79,7 +87,7 @@ router.post("/register", async (req, res) => {
 
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
     if (!email || !password) {
       return res.status(400).json({ message: "email and password are required" });
     }
